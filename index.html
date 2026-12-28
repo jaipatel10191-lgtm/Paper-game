@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The paper game</title>
+<meta name="claude:search" content="A pass-the-phone party game for teams, like Fishbowl, Celebrity or the hat game. Everyone secretly writes three names, or takes a cheeky suggestion from a built-in list, then teams guess them over three rounds: describe it, one word, act it out. Has a built-in 30 second timer with an alarm, random draws, turn order, a won-drawn-lost record for each team, replays with the same people, and a top three podium with player stats at the end. Bright yellow with a hat full of paper slips and team-coloured screens.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffd02e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Paper game">
+<meta name="robots" content="noindex">
+<style>
+@font-face{font-family:"Gochi Hand";src:url(gochi.woff2);font-display:swap}
+@font-face{font-family:"Lilita One";src:url(lilita.woff2);font-display:swap}
+@font-face{font-family:Nunito;src:url(nunito.woff2);font-weight:200 1000;font-display:swap}
+:root{color-scheme:light;--bg:#ffd02e;--fg:#1c1633;--ink:#1c1633}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:600 17px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+#app{position:relative;min-height:100%;max-width:560px;margin:auto;padding:20px 20px 28px;display:flex;flex-direction:column;gap:16px}
+h1,h2,.big{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance;overflow-wrap:anywhere}
+h1{font-size:clamp(38px,11vw,52px)}h2{font-size:22px}p{margin:0}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.row{display:flex;gap:12px;align-items:center}.row>.grow{flex:1}
+button{font:800 17px/1.2 Nunito,system-ui,sans-serif;color:inherit;background:none;border:2px solid currentColor;border-radius:14px;min-height:48px;padding:10px 16px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button.go{background:var(--ink);color:#fff;border-color:var(--ink);min-height:62px;font-size:20px;width:100%}
+button.go:active{transform:translateY(2px)}
+button:disabled{opacity:.4;cursor:default}
+button.txt{border:0;text-decoration:underline;text-underline-offset:3px;align-self:center}
+:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+input{font:600 17px Nunito,system-ui,sans-serif;width:100%;min-height:50px;border:0;border-radius:10px;padding:10px 14px;background:#fff;color:#1c1633}
+input::placeholder{color:#6b6680}
+.step{display:flex;align-items:center;gap:10px}
+.step b{flex:1;font-size:19px}
+.step output{font:34px "Lilita One",Impact,sans-serif;width:52px;text-align:center}
+.step button{width:52px;height:52px;padding:0;font-size:26px}
+.hat{width:100%;max-height:44vh;display:block}
+.team{border-radius:18px;padding:14px;display:grid;gap:10px}
+.team>input{background:none;color:inherit;font:26px "Lilita One",Impact,sans-serif;padding:0 4px;border-radius:0;border-bottom:2px dashed currentColor}
+.team>input::placeholder{color:inherit;opacity:.8}
+.team button{flex:none;padding:8px 12px;font-size:15px}
+.err{background:#1c1633;color:#fff;border-radius:10px;padding:10px 14px}
+.slip{background:#fff;color:#1c1633;border-radius:3px;padding:34px 22px;text-align:center;font:clamp(40px,12vw,64px)/1.05 "Gochi Hand",cursive;box-shadow:0 10px 0 #0003;transform:rotate(-1.5deg);background-image:linear-gradient(90deg,transparent 49.8%,#0001 50%,transparent 52%);min-height:210px;display:grid;place-items:center;overflow-wrap:anywhere;animation:in .18s ease-out}
+.slip.long{font-size:clamp(30px,8vw,42px)}
+@keyframes in{from{transform:rotate(3deg) translateY(30px);opacity:0}}
+.slips{display:grid;gap:14px}
+.slips input{font:28px "Gochi Hand",cursive;min-height:66px;text-align:center;border-radius:3px;box-shadow:0 5px 0 #0003}
+.slips .row{gap:10px}.slips .row button{flex:none;padding:10px 12px;font-size:16px}.slips .row:nth-child(odd) input{transform:rotate(-.8deg)}.slips .row:nth-child(even) input{transform:rotate(.7deg)}.slips input{font-size:25px;padding:8px}
+#drain{position:fixed;inset:0;background:#0000002e;transform-origin:top;transform:scaleY(0);pointer-events:none}
+#sec{font-size:clamp(96px,30vw,150px);text-align:center;font-variant-numeric:tabular-nums;line-height:.9}
+#sec.low{animation:beat 1s infinite}
+@keyframes beat{50%{transform:scale(1.08)}}
+.acts{display:grid;grid-template-columns:1fr 2fr;gap:12px}.acts button{min-height:84px;font-size:21px}.acts .only{grid-column:1/-1}
+.acts .go{background:#fff;color:#1c1633;border-color:#fff}
+.tick{width:100%;background:#fff;color:#1c1633;border:0;border-radius:4px;display:flex;align-items:center;gap:12px;text-align:left;font:26px "Gochi Hand",cursive}
+.tick span{flex:1;overflow-wrap:anywhere}.tick em{font:800 15px Nunito,sans-serif}
+.tick[aria-pressed=false]{background:#ffffffb8}.tick[aria-pressed=false] span{text-decoration:line-through}
+.list{display:grid;gap:10px}
+.score{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;border-radius:16px;padding:14px 18px}
+.score .big{font-size:26px}.score .n{font-size:46px;grid-row:span 2}.score small{font-size:15px}
+.ring{animation:shake .4s infinite}
+@keyframes shake{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+dialog{border:0;border-radius:18px;padding:22px;max-width:340px;color:#1c1633;background:#fff;font:inherit}dialog::backdrop{background:#0009}
+dialog .row{margin-top:18px}dialog button{flex:1}
+.podium{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;min-height:50vh}
+.pod{text-align:center}.nm{padding:0 2px 10px}.nm b{display:block;font-size:clamp(19px,5.6vw,28px)}.nm span{font-size:15px}
+.blk{border-radius:10px 10px 0 0;color:#1c1633;font-size:44px;padding-top:12px;overflow:hidden}.b0{background:#ffd02e}.b1{background:#dfe2ee}.b2{background:#eb9a5b}
+.new .blk{animation:rise 1s ease-out}.new .nm{animation:pop 1.25s}
+@keyframes rise{from{height:12vh}}@keyframes pop{0%,76%{opacity:0;transform:scale(.4)}90%{opacity:1;transform:scale(1.15)}}
+.conf{position:fixed;inset:0;overflow:hidden;pointer-events:none}.conf i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3s linear both}
+@keyframes fall{to{transform:translateY(110vh) rotate(700deg)}}
+.lb{list-style:none;margin:0;padding:0;display:grid;gap:8px}.lb li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;background:#fff;color:#1c1633;border-radius:12px;padding:10px 16px;font-size:18px}
+.lb li:nth-child(1){background:#ffd02e}.lb li:nth-child(2){background:#dfe2ee}.lb li:nth-child(3){background:#eb9a5b}
+.lb .big{font-size:28px}.lb b,.lb small,.aw b,.aw small{display:block;overflow-wrap:anywhere}.lb small,.aw small{font-size:14px}
+.aw{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.aw>div{background:#35116f;border-radius:12px;padding:12px 14px}.aw b{font-size:19px;line-height:1.25}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.conf{display:none}}
+</style>
+</head>
+<body>
+<div id="drain"></div>
+<main id="app"></main>
+<dialog id="quit"><h2>End this game?</h2><p>This game stops here. Any turns already played still count on the player leaderboard.</p><div class="row"><button data-a="noquit">Keep playing</button><button data-a="quit">End game</button></div></dialog>
+<script>
+{
+const KEY='paper-game-1', TURN=30000, $=i=>document.getElementById(i), app=$('app');
+const COL=[['Red','#d92b2b','#fff'],['Blue','#1d4fd7','#fff'],['Orange','#ff8f26','#1c1633'],['Purple','#7a2bbf','#fff'],['Pink','#ff85b6','#1c1633'],['Teal','#007a78','#fff']];
+const ROUNDS=[
+ ['Describe it','Say as many words as you like. You just can\'t say any part of the name.'],
+ ['One word','You get one single word per slip. Choose it well, then stay quiet.'],
+ ['Act it out','No words and no sounds. Only actions.']];
+// Suggestions for stuck players, split on |. Add or delete names freely (32 characters at most).
+const IDEAS=[
+  // The first batch
+  "Jeffrey Epstein|Stephen Hawking|Diddy|Prince Andrew|Donald Trump|Kim Jong Un|Vladimir Putin|Boris Johnson|Liz Truss|Matt Hancock",
+  "Nigel Farage|Joe Biden|Bill Clinton|Barack Obama|King Charles|Henry VIII|Queen Victoria|Napoleon|Rasputin|Adolf Hitler",
+  "Joseph Stalin|Osama bin Laden|Saddam Hussein|Colonel Gaddafi|Julius Caesar|Gandhi|Albert Einstein|Isaac Newton|Jesus|The Pope",
+  "Jimmy Savile|Harvey Weinstein|Bill Cosby|OJ Simpson|Oscar Pistorius|Lance Armstrong|Jack the Ripper|Ted Bundy|Joe Exotic|Pablo Escobar",
+  "Kanye West|Kim Kardashian|Michael Jackson|Mike Tyson|Will Smith|Elon Musk|Mark Zuckerberg|Jeff Bezos|Andrew Tate|Conor McGregor",
+  "Logan Paul|KSI|IShowSpeed|MrBeast|Snoop Dogg|Ozzy Osbourne|Freddie Mercury|Elton John|Lady Gaga|Miley Cyrus",
+  "Lewis Capaldi|Susan Boyle|Rick Astley|Britney Spears|Gemma Collins|Katie Price|Simon Cowell|Piers Morgan|Gordon Ramsay|Jeremy Clarkson",
+  "Jeremy Kyle|Louis Theroux|Bear Grylls|David Attenborough|Steve Irwin|Mr Motivator|Joe Wicks|Paul Hollywood|Gok Wan|Keith Lemon",
+  "Zinedine Zidane|Luis Suarez|Harry Maguire|Peter Crouch|Cristiano Ronaldo|Jose Mourinho|Usain Bolt|Tiger Woods|Raygun|Hulk Hogan",
+  "John Cena|The Undertaker|Nicolas Cage|Danny DeVito|Arnold Schwarzenegger|Sylvester Stallone|Jackie Chan|Morgan Freeman|Tom Cruise|Charlie Chaplin",
+  "Borat|Ali G|Mr Bean|Shrek|Lord Farquaad|Gollum|Voldemort|Dobby|Hagrid|Moaning Myrtle",
+  "Darth Vader|Yoda|Jabba the Hutt|Chewbacca|Hannibal Lecter|Pennywise|Chucky|The Joker|Edward Scissorhands|Willy Wonka",
+  "Austin Powers|Dr Evil|Ron Burgundy|Forrest Gump|Napoleon Dynamite|The Grinch|Edward Cullen|Magic Mike|King Kong|Dracula",
+  "Peter Griffin|Quagmire|Stewie Griffin|Homer Simpson|Mr Burns|Eric Cartman|Rick Sanchez|SpongeBob|Squidward|Scooby-Doo",
+  "David Brent|Michael Scott|Dwight Schrute|Will from The Inbetweeners|Jay from The Inbetweeners|Mr Gilbert|Del Boy|Walter White|Saul Goodman|Tommy Shelby",
+  "Mr Blobby|The Teletubbies|Fireman Sam|Bob the Builder|Thomas the Tank Engine|Peppa Pig|Daddy Pig|Postman Pat|Pingu|Barney the Dinosaur",
+  "Ken from Barbie|Humpty Dumpty|The Tooth Fairy|Pinocchio|Captain Hook|Ursula|Gaston|Winnie the Pooh|Eeyore|Bigfoot",
+  // Rappers and singers
+  "Stormzy|Dave|Central Cee|Skepta|Big Shaq|Giggs|Tinie Tempah|Dizzee Rascal|Aitch|Digga D",
+  "Headie One|ArrDee|Bugzy Malone|Wiley|Big Narstie|Tion Wayne|Eminem|Drake|Kendrick Lamar|Travis Scott",
+  "50 Cent|Jay-Z|Tupac|Biggie Smalls|Lil Wayne|Nicki Minaj|Cardi B|Megan Thee Stallion|Ice Spice|Playboi Carti",
+  "Tyler, the Creator|A$AP Rocky|Young Thug|21 Savage|Post Malone|Pitbull|Flavor Flav|MC Hammer|Vanilla Ice|Will.i.am",
+  "Sean Paul|Shaggy|DJ Khaled|Ed Sheeran|Adele|Harry Styles|Liam Gallagher|Noel Gallagher|Robbie Williams|Gary Barlow",
+  "Sam Smith|Craig David|James Blunt|Olly Murs|Cheryl Cole|Jedward|Tom Jones|Cliff Richard|Rod Stewart|Mick Jagger",
+  "David Bowie|Boy George|George Michael|Amy Winehouse|Dua Lipa|Charli XCX|Raye|Lily Allen|Jessie J|Rita Ora",
+  "Scary Spice|Posh Spice|Taylor Swift|Beyoncé|Rihanna|Justin Bieber|Ariana Grande|Katy Perry|Billie Eilish|Sabrina Carpenter",
+  "Bruno Mars|Lizzo|Shakira|Madonna|Cher|Celine Dion|Dolly Parton|Elvis Presley|Bob Marley|Stevie Wonder",
+  "Ray Charles|James Brown|Lionel Richie|The Weeknd|Psy|Crazy Frog|Daft Punk|Kurt Cobain|Meat Loaf",
+  // Dictators and history
+  "Benito Mussolini|Chairman Mao|Idi Amin|Robert Mugabe|Fidel Castro|Che Guevara|Pol Pot|Kim Jong Il|Xi Jinping|Bashar al-Assad",
+  "Genghis Khan|Attila the Hun|Ivan the Terrible|Vlad the Impaler|Vladimir Lenin|Karl Marx|Kaiser Wilhelm|Heinrich Himmler|Joseph Goebbels|Emperor Nero",
+  "Alexander the Great|Cleopatra|Tutankhamun|Guy Fawkes|Oliver Cromwell|Anne Boleyn|Elizabeth I|Mary Queen of Scots|King Arthur|Robin Hood",
+  "William Shakespeare|Winston Churchill|Neville Chamberlain|Franklin D Roosevelt|Richard Nixon|Abraham Lincoln|George Washington|Florence Nightingale|Joan of Arc|Marie Antoinette",
+  "Christopher Columbus|Captain Cook|Blackbeard|Lord Nelson|Leonardo da Vinci|Vincent van Gogh|Pablo Picasso|Mozart|Beethoven|Sigmund Freud",
+  "Charles Darwin|Galileo|Socrates|Neil Armstrong|Mother Teresa|Buddha|Moses|Noah|Judas|Satan",
+  // Politics and royals
+  "Margaret Thatcher|Tony Blair|Gordon Brown|David Cameron|Theresa May|Rishi Sunak|Keir Starmer|Jeremy Corbyn|Ed Miliband|Ed Balls",
+  "Angela Rayner|Diane Abbott|Michael Gove|Jacob Rees-Mogg|Dominic Cummings|Count Binface|Tommy Robinson|George Galloway|Kamala Harris|Hillary Clinton",
+  "George W Bush|JD Vance|Bernie Sanders|Emmanuel Macron|Angela Merkel|Volodymyr Zelensky|Greta Thunberg|Prince Harry|Meghan Markle|Prince William",
+  "Queen Camilla|Prince Philip|Fergie",
+  // Footballers and managers
+  "Max Dowman|Lionel Messi|Neymar|Kylian Mbappé|Erling Haaland|Lamine Yamal|Bukayo Saka|Jude Bellingham|Phil Foden|Cole Palmer",
+  "Harry Kane|Declan Rice|Marcus Rashford|Jack Grealish|Raheem Sterling|Jordan Pickford|Kyle Walker|Jamie Vardy|Dele Alli|Jesse Lingard",
+  "Paul Pogba|Bruno Fernandes|Mo Salah|Virgil van Dijk|Trent Alexander-Arnold|Darwin Nunez|N'Golo Kanté|Antony|Andre Onana|Kai Havertz",
+  "Viktor Gyökeres|Martin Ødegaard|Gabriel Jesus|Mesut Özil|Olivier Giroud|Nicklas Bendtner|Thierry Henry|Wayne Rooney|David Beckham|Steven Gerrard",
+  "Frank Lampard|John Terry|Ashley Cole|Rio Ferdinand|Gary Neville|Jamie Carragher|Roy Keane|Micah Richards|Ian Wright|Alan Shearer",
+  "Gary Lineker|Paul Scholes|Joey Barton|Vinnie Jones|Paul Gascoigne|Eric Cantona|Mario Balotelli|Zlatan Ibrahimovic|Emmanuel Adebayor|Didier Drogba",
+  "Yaya Touré|Adebayo Akinfenwa|Diego Maradona|Pelé|Ronaldinho|Brazilian Ronaldo|Roberto Carlos|Pepe|Sergio Ramos|Emi Martinez",
+  "Arjen Robben|Franck Ribéry|Gareth Bale|Luka Modric|Peter Schmeichel|Joe Hart|Sir Alex Ferguson|Arsène Wenger|Pep Guardiola|Jürgen Klopp",
+  "Mikel Arteta|Sam Allardyce|Harry Redknapp|Neil Warnock|Tony Pulis|Sean Dyche|Gareth Southgate|Ange Postecoglou|Roy Hodgson|Ruben Amorim",
+  "Chris Kamara|Jeff Stelling|Mark Goldbridge|Sepp Blatter|Pierluigi Collina|Mike Dean",
+  // Other sport
+  "Tyson Fury|Anthony Joshua|Chris Eubank|Muhammad Ali|Floyd Mayweather|Khabib|Lewis Hamilton|Max Verstappen|Mo Farah|Tom Daley",
+  "Andy Murray|Tim Henman|Novak Djokovic|Serena Williams|Rafael Nadal|Emma Raducanu|Ronnie O'Sullivan|Luke Littler|Phil Taylor|Eddie the Eagle",
+  "Ben Stokes|Shaquille O'Neal|LeBron James|Michael Jordan|Dennis Rodman|Triple H|The Big Show|Stone Cold Steve Austin|Randy Orton|Rey Mysterio",
+  "The Great Khali",
+  // Harry Potter
+  "Harry Potter|Ron Weasley|Hermione Granger|Dumbledore|Severus Snape|Draco Malfoy|Lucius Malfoy|Bellatrix Lestrange|Dolores Umbridge|Professor McGonagall",
+  "Neville Longbottom|Luna Lovegood|Sirius Black|Professor Lupin|Mad-Eye Moody|Gilderoy Lockhart|Professor Quirrell|Professor Trelawney|Professor Flitwick|Argus Filch",
+  "Mrs Norris|Peter Pettigrew|Fred and George Weasley|Ginny Weasley|Molly Weasley|Cho Chang|Seamus Finnigan|Dean Thomas|Cedric Diggory|Viktor Krum",
+  "Uncle Vernon|Aunt Petunia|Dudley Dursley|Aunt Marge|Crabbe and Goyle|Buckbeak|Hedwig|Fluffy the three-headed dog|Aragog|Kreacher",
+  "Nearly Headless Nick|The Fat Lady|The Sorting Hat|The Whomping Willow|A Dementor|The Basilisk",
+  // Disney and Pixar
+  "Mickey Mouse|Donald Duck|Goofy|Pluto|Minnie Mouse|Elsa|Anna from Frozen|Olaf|Simba|Mufasa",
+  "Scar|Timon and Pumbaa|Rafiki|Aladdin|Jafar|The Genie|Princess Jasmine|Ariel|Sebastian the Crab|Belle",
+  "The Beast|Lumière|Cinderella|Snow White|Dopey|Grumpy|Sleeping Beauty|Maleficent|Rapunzel|Flynn Rider",
+  "Mulan|Mushu|Pocahontas|Moana|Maui|Tarzan|Baloo|Mowgli|King Louie|Kaa",
+  "Bambi|Dumbo|Cruella de Vil|Peter Pan|Tinker Bell|Hercules|Hades|Quasimodo|Stitch|Tigger",
+  "Piglet|Alice in Wonderland|The Mad Hatter|The Cheshire Cat|The Queen of Hearts|Mary Poppins|Jack Sparrow|Davy Jones|Buzz Lightyear|Woody",
+  "Mr Potato Head|Rex from Toy Story|Jessie from Toy Story|Lotso|Stinky Pete|Nemo|Dory|Mike Wazowski|Sulley|Boo from Monsters Inc",
+  "Roz from Monsters Inc|Mr Incredible|Elastigirl|Edna Mode|Frozone|Syndrome|Lightning McQueen|Mater|Remy from Ratatouille|WALL-E",
+  "Carl from Up|Baymax|Phineas and Ferb|Perry the Platypus|Dr Doofenshmirtz|Hannah Montana|Kermit the Frog|Miss Piggy",
+  // Star Wars
+  "Luke Skywalker|Princess Leia|Han Solo|Anakin Skywalker|Padmé|Obi-Wan Kenobi|Emperor Palpatine|Jar Jar Binks|R2-D2|C-3PO",
+  "BB-8|Boba Fett|The Mandalorian|Baby Yoda|Darth Maul|Count Dooku|General Grievous|Mace Windu|Qui-Gon Jinn|Kylo Ren",
+  "Rey|Finn|Lando Calrissian|Admiral Ackbar|A Stormtrooper|An Ewok|Greedo|Ahsoka",
+  // UK telly and comedy
+  "Ant and Dec|Phillip Schofield|Holly Willoughby|Alan Carr|Jimmy Carr|Michael McIntyre|Peter Kay|Lee Evans|Ricky Gervais|Karl Pilkington",
+  "James Corden|Russell Brand|Romesh Ranganathan|Mo Gilligan|Jack Whitehall|Michael Dapaah|David Walliams|Matt Lucas|Vicky Pollard|Catherine Tate",
+  "Miranda|Mrs Brown|Alan Partridge|Basil Fawlty|Manuel from Fawlty Towers|Rodney Trotter|Uncle Albert|Blackadder|Baldrick|Captain Mainwaring",
+  "Hyacinth Bucket|Nessa from Gavin and Stacey|Smithy|Uncle Bryn|Pam from Gavin and Stacey|Simon from The Inbetweeners|Neil from The Inbetweeners|Super Hans|Mark from Peep Show|Gareth from The Office",
+  "Moss from The IT Crowd|Friday Night Dinner's Jim|Phil Mitchell|Peggy Mitchell|Dot Cotton|Ian Beale|Danny Dyer|Ross Kemp|Joey Essex|Rylan",
+  "Alison Hammond|Dermot O'Leary|Davina McCall|Claudia Winkleman|Craig Revel Horwood|Bruce Forsyth|Paul O'Grady|Noel Edmonds|Dale Winton|Anne Robinson",
+  "Chris Tarrant|Richard Osman|Bradley Walsh|The Beast from The Chase|Alan Sugar|Peter Jones|Deborah Meaden|Mary Berry|Jamie Oliver|Nigella Lawson",
+  "Ainsley Harriott|Heston Blumenthal|Gregg Wallace|Kim Woodburn|Gillian McKeith|Judge Rinder|Richard Hammond|James May|The Stig|Ray Mears",
+  "Chris Packham|Bill Oddie|Brian Cox|Uri Geller|Derren Brown|Dynamo|Mystic Meg|Tim Westwood|Sharon Osbourne|Louis Walsh",
+  "Wagner from The X Factor|Honey G|Rolf Harris|Barry Chuckle|Dick and Dom|Tracy Beaker|Justin Fletcher|Basil Brush|Sooty",
+  // Internet
+  "Jake Paul|Miniminter|Behzinga|Vikkstar|TBJZL|Zerkaa|W2S|Max Fosh|Chunkz|Yung Filly",
+  "Niko Omilana|Angry Ginge|PewDiePie|Kai Cenat|Adin Ross|Joe Rogan|Steven Bartlett|Zoella|Dan and Phil|Big John",
+  "Tom Skinner|Salt Bae|Nikocado Avocado|Tommy Fury|Molly-Mae",
+  // Films, telly and cartoons
+  "Donkey from Shrek|Princess Fiona|Puss in Boots|The Gingerbread Man|Paddington|Wallace and Gromit|Shaun the Sheep|Feathers McGraw|The Gruffalo|Mr Tickle",
+  "Dennis the Menace|Noddy|The Fat Controller|Iggle Piggle|Makka Pakka|Tinky Winky|Dora the Explorer|Patrick Star|Mr Krabs|Plankton",
+  "Bugs Bunny|Tweety Pie|Popeye|Fred Flintstone|Shaggy from Scooby-Doo|Johnny Bravo|Bart Simpson|Marge Simpson|Ned Flanders|Moe from The Simpsons",
+  "Lois Griffin|Cleveland Brown|Brian Griffin|Kenny from South Park|Mr Garrison|Morty|James Bond|Goldfinger|Oddjob|Sherlock Holmes",
+  "Doctor Who|A Dalek|Batman|Robin|Superman|Spider-Man|The Hulk|Thor|Iron Man|Captain America",
+  "Deadpool|Wolverine|Groot|Thanos|Catwoman|Bane|The Penguin|Harley Quinn|Frodo|Gandalf",
+  "Legolas|Gimli|Sauron|Bilbo Baggins|Rocky Balboa|Rambo|The Terminator|RoboCop|Indiana Jones|E.T.",
+  "Frankenstein's Monster|Freddy Krueger|Jason Voorhees|Ghostface|Jigsaw|Annabelle|Norman Bates|The Girl from The Ring|Bella Swan|Christian Grey",
+  "Bridget Jones|Mr Darcy|Alan from The Hangover|Mr Chow|Stifler|McLovin|Ace Ventura|Mrs Doubtfire|Elle Woods|Regina George",
+  "Nacho Libre|Buddy the Elf|Kevin from Home Alone|Oompa Loompa|Augustus Gloop|Violet Beauregarde|Miss Trunchbull|Matilda|The BFG|Nanny McPhee",
+  "Child Catcher|Jesse Pinkman|Gus Fring|Joey Tribbiani|Ross Geller|Phoebe Buffay|Sheldon Cooper|Jon Snow|Hodor|Tyrion Lannister",
+  "Joffrey|Mr T|The Demon Headmaster|Super Mario|Luigi|Bowser|Donkey Kong|Sonic the Hedgehog|Pikachu|Pac-Man",
+  "Lara Croft|Steve from Minecraft|Trevor from GTA V",
+  // More famous faces
+  "Bill Gates|Steve Jobs|Richard Branson|Bernie Madoff|El Chapo|Al Capone|Charles Manson|Charles Bronson|Ronnie Kray|Harold Shipman",
+  "The Zodiac Killer|Ghislaine Maxwell|Oprah Winfrey|Ellen DeGeneres|Dr Phil|Jerry Springer|Judge Judy|Johnny Depp|Amber Heard|Leonardo DiCaprio",
+  "Brad Pitt|Samuel L Jackson|Dwayne Johnson|Vin Diesel|Jason Statham|Kevin Hart|Adam Sandler|Jim Carrey|Jack Black|Eddie Murphy",
+  "Robin Williams|Mark Wahlberg|Hugh Grant|Daniel Craig|Idris Elba|Tom Hardy|Benedict Cumberbatch|Timothée Chalamet|Shia LaBeouf|Charlie Sheen",
+  "Mel Gibson|Chuck Norris|Bruce Lee|Steven Seagal|Marilyn Monroe|Paris Hilton|Caitlyn Jenner|Kris Jenner|Kylie Jenner|Gwyneth Paltrow",
+  "Bob Ross|David Blaine|Harry Houdini|Tyra Banks|David Hasselhoff|Stephen Fry|J.K. Rowling|Roald Dahl|Father Christmas|Rudolph",
+  "The Easter Bunny|Cupid|Medusa|Zeus|The Loch Ness Monster|Ronald McDonald|Colonel Sanders|Captain Birdseye|The Go Compare Man|The Churchill Dog",
+  "Aleksandr the Meerkat|Tony the Tiger",
+].join('|').split('|');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const fresh=()=>({ph:'home',np:6,nt:2,P:[],T:[],w:0,open:false,round:0,cards:[],pile:[],turn:0,idx:[],sc:[],cur:null,skipped:[],got:[],rev:[],left:TURN,paused:false,seen:[],mark:TURN,st:{},fast:null,hard:{},games:0,gw:[],sig:'',step:0});
+let S=fresh(), err='', deadline=0, lastTap=0;
+
+const save=()=>{if(S.ph==='turn'&&!S.paused)S.left=Math.max(0,deadline-Date.now());try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const tname=t=>S.T[t].n.trim()||COL[t][0]+' team';
+const who=()=>S.P[S.T[S.turn].ps[S.idx[S.turn]%S.T[S.turn].ps.length]].n;
+const now=()=>S.paused?S.left:Math.max(0,deadline-Date.now());
+/* A round is won by the team with the most names. Shared top score is a draw, everyone else loses. */
+const done=()=>S.ph==='scores'?S.round+1:S.round;
+const rec=t=>{const w=[0,0,0];for(let k=0;k<done();k++){const a=S.sc.map(x=>x[k]),m=Math.max(...a);w[a[t]<m?2:a.filter(x=>x===m).length>1?1:0]++}return w};
+const rank=(a,b)=>{const x=rec(a),y=rec(b);return y[0]-x[0]||y[1]-x[1]||total(b)-total(a)};
+const winners=()=>{const o=S.T.map((_,t)=>t).sort(rank);return o.filter(t=>!rank(o[0],t))};
+/* Player stats, kept by name across games until the session is finished */
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const stat=n=>S.st[n.toLowerCase()]??={n,r:[0,0,0],turns:0,best:0,skips:0,ms:0,wins:0};
+const players=()=>Object.values(S.st).sort((a,b)=>sum(b.r)-sum(a.r)||sum(b.r)/(b.turns||1)-sum(a.r)/(a.turns||1)||a.ms-b.ms);
+const total=t=>S.sc[t].reduce((a,b)=>a+b,0);
+
+/* sound, vibration, screen */
+let ctx,out,ring=0,buzz=0,ringEnd=0,lock;
+function unlock(){
+  try{
+    if(navigator.audioSession)navigator.audioSession.type='playback'; // plays even with the iPhone silent switch on
+    if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();out=ctx.createDynamicsCompressor();out.connect(ctx.destination)}
+    ctx.resume();
+    const s=ctx.createBufferSource();s.buffer=ctx.createBuffer(1,1,22050);s.connect(out);s.start();
+  }catch{}
+}
+async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch{}}
+function note(f,t,d){
+  for(const [m,g] of [[1,.7],[2,.3],[3,.12]]){
+    const o=ctx.createOscillator(),v=ctx.createGain();o.type=m===1?'triangle':'sine';o.frequency.value=f*m;
+    v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.006);v.gain.setValueAtTime(g,t+d*.6);v.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(v).connect(out);o.start(t);o.stop(t+d+.02);
+  }
+}
+const hap=document.createElement('label');hap.style.display='none';hap.setAttribute('aria-hidden','true');
+hap.innerHTML='<input type="checkbox" switch tabindex="-1">';document.body.append(hap);
+function alarm(){
+  hush();
+  const cycle=()=>{if(!ctx)return;ctx.resume();const t=ctx.currentTime+.03;
+    [[0,988],[.11,988],[.22,1319],[.33,988],[.44,1319],[.55,1480],[.77,1319],[.88,1480]].forEach(([d,f])=>note(f,t+d,.1))};
+  const shake=()=>{if(navigator.vibrate)navigator.vibrate([350,120,350]);else hap.click()};
+  try{cycle()}catch{} shake();
+  ring=setInterval(()=>{try{cycle()}catch{}},1200);
+  buzz=setInterval(shake,navigator.vibrate?1000:130);
+  ringEnd=setTimeout(hush,20000);
+}
+function hush(){clearInterval(ring);clearInterval(buzz);clearTimeout(ringEnd);navigator.vibrate?.(0)}
+
+function fanfare(k){
+  try{const t=ctx.currentTime+.03;for(let i=0;i<18;i++)note(110,t+i*.05,.045);
+    [[523],[523,659],[523,659,784,1047]][k-1].forEach((f,i)=>note(f,t+.95+i*.13,.35))}catch{}
+}
+
+/* game */
+function deal(shuffle){
+  const ids=[...Array(S.np).keys()], o=shuffle?mix(ids):ids;
+  while(S.P.length<S.np)S.P.push({n:'',s:['','','']});
+  S.T=Array.from({length:S.nt},(_,t)=>({n:S.T[t]?.n||'',ps:o.filter((_,i)=>i%S.nt===t)}));
+}
+function draw(){
+  let p=S.pile.filter(c=>c!==S.cur&&!S.skipped.includes(c));
+  if(!p.length){S.skipped=[];p=S.pile.filter(c=>c!==S.cur)}
+  if(!p.length)p=S.pile;
+  S.cur=p[Math.random()*p.length|0];S.mark=now();
+}
+function endTurn(rang){
+  S.rev=S.got.map(g=>({...g,ok:true}));
+  if(rang)S.rev.push({c:S.cur,ms:S.mark,ok:false});
+  S.ph=rang?'up':'review';S.paused=false;
+  if(rang)alarm();
+  show();
+}
+const next=ph=>{S.ph=ph;err='';show();scrollTo(0,0)};
+const act={
+  np(d){S.np=Math.min(20,Math.max(4,S.np+ +d));S.nt=Math.min(S.nt,S.np>>1);show()},
+  nt(d){S.nt=Math.min(6,S.np>>1,Math.max(2,S.nt+ +d));show()},
+  players(){const n=S.T.reduce((a,t)=>a+t.ps.length,0);if(n!==S.np||S.T.length!==S.nt)deal();next('players')},
+  home(){next('home')},
+  shuffle(){deal(true);show()},
+  move(p){p=+p;const t=S.T.findIndex(x=>x.ps.includes(p));S.T[t].ps=S.T[t].ps.filter(x=>x!==p);S.T[(t+1)%S.nt].ps.push(p);show()},
+  write(){
+    const n=S.P.slice(0,S.np).map(p=>p.n.trim()), l=n.map(x=>x.toLowerCase());
+    if(n.some(x=>!x))err='Fill in every player\'s name first.';
+    else if(new Set(l).size<l.length)err='Two players have the same name. Add an initial so you can tell them apart.';
+    else if(S.T.some(t=>t.ps.length<2))err='Every team needs at least two players, or there\'s nobody to guess.';
+    else{n.forEach((x,i)=>S.P[i].n=x);S.w=0;S.open=false;return next('write')}
+    show();$('err')?.scrollIntoView({block:'center'});
+  },
+  open(){S.open=true;show();$('s0').focus()},
+  idea(i){
+    const low=x=>x.trim().toLowerCase(), taken=S.P.slice(0,S.np).flatMap(p=>p.s.map(low)).filter(Boolean);
+    const free=n=>!taken.some(t=>t===low(n)||t.length>3&&(low(n).includes(t)||t.includes(low(n))));
+    let l=IDEAS.filter(n=>!S.seen.includes(n)&&free(n));
+    if(!l.length){S.seen=[];l=IDEAS.filter(free)} // whole list used up: start again
+    const n=l[Math.random()*l.length|0];S.seen.push(n);S.P[S.w].s[i]=n;err='';
+    $('s'+i).value=n;$('err')?.remove();save();
+  },
+  fold(){
+    const m=S.P[S.w].s.map(x=>x.trim()), norm=x=>x.toLowerCase().replace(/\s+/g,' ');
+    const before=S.P.slice(0,S.w).flatMap(p=>p.s.map(norm));
+    const dup=m.find((x,i)=>x&&(before.includes(norm(x))||m.findIndex(y=>norm(y)===norm(x))<i));
+    if(m.some(x=>!x))err='Write all three.';
+    else if(dup)err='"'+dup+'" is already in the hat. Pick someone else.';
+    else{
+      S.P[S.w].s=m;S.w++;S.open=false;
+      if(S.w<S.np)return next('write');
+      S.cards=S.P.slice(0,S.np).flatMap(p=>p.s);S.round=0;
+      S.T.forEach(t=>t.ps=mix(t.ps));
+      S.turn=Math.random()*S.nt|0;S.idx=S.T.map(()=>0);S.sc=S.T.map(()=>[0,0,0]);
+      return next('round');
+    }
+    show();
+  },
+  startRound(){S.pile=S.cards.map((_,i)=>i);next('ready')},
+  begin(){unlock();awake();S.got=[];S.skipped=[];S.cur=null;S.left=TURN;S.paused=false;deadline=Date.now()+TURN;draw();next('turn')},
+  got(){if(tooFast())return;S.pile=S.pile.filter(c=>c!==S.cur);S.got.push({c:S.cur,ms:S.mark-now()});if(!S.pile.length)return endTurn(false);draw();show()},
+  skip(){if(tooFast())return;const c=S.cards[S.cur];S.hard[c]=(S.hard[c]||0)+1;stat(who()).skips++;S.skipped.push(S.cur);draw();show()},
+  pause(){S.left=Math.max(0,deadline-Date.now());S.paused=true;show()},
+  resume(){unlock();awake();deadline=Date.now()+S.left;S.paused=false;show()},
+  stop(){hush();next('review')},
+  tick(i){S.rev[i].ok=!S.rev[i].ok;show()},
+  bank(){
+    const ok=S.rev.filter(r=>r.ok).map(r=>r.c), no=S.rev.filter(r=>!r.ok).map(r=>r.c);
+    S.sc[S.turn][S.round]+=ok.length;
+    const me=stat(who());me.turns++;me.r[S.round]+=ok.length;me.best=Math.max(me.best,ok.length);
+    for(const x of S.rev)if(x.ok&&x.ms>0){me.ms+=x.ms;if(!S.fast||x.ms<S.fast.ms)S.fast={n:me.n,ms:x.ms,c:S.cards[x.c]}}
+    S.pile=[...new Set([...S.pile,...no])].filter(c=>!ok.includes(c));
+    S.idx[S.turn]++;S.turn=(S.turn+1)%S.nt;S.rev=[];S.got=[];
+    if(S.pile.length)return next('ready');
+    S.ph='scores';
+    if(S.round===2){
+      const sig=JSON.stringify(S.T.map(t=>[...t.ps].sort((a,b)=>a-b))),w=winners();
+      if(sig!==S.sig){S.sig=sig;S.gw=S.T.map(()=>0)}
+      S.games++;if(w.length===1){S.gw[w[0]]++;S.T[w[0]].ps.forEach(p=>stat(S.P[p].n).wins++)}
+    }
+    next('scores');
+  },
+  nextRound(){S.round++;next('round')},
+  again(){S.P.forEach(p=>p.s=['','','']);S.w=0;S.open=false;next('write')},
+  change(){act.again();next('players')},
+  finish(){S.step=0;next('fin')},
+  reveal(){unlock();S.step++;fanfare(S.step);show()},
+  board(){next('board')},
+  askquit(){$('quit').showModal()},
+  noquit(){$('quit').close()},
+  quit(){$('quit').close();hush();if(S.ph!=='board'&&players().some(p=>p.turns))return act.finish();const {P,T,np,nt,seen}=S;P.forEach(p=>p.s=['','','']);S={...fresh(),P,T,np,nt,seen};show()}
+};
+function tooFast(){const n=Date.now();if(n-lastTap<350)return true;lastTap=n;return false}
+
+/* screens */
+const HAT=`<svg class="hat" viewBox="0 0 400 270" role="img" aria-label="A top hat full of paper slips">
+<ellipse cx="200" cy="252" rx="130" ry="13" fill="#e0a800"/>
+<g font-family="Gochi Hand,cursive" font-size="24" text-anchor="middle" fill="#1c1633">
+<g transform="translate(118 72) rotate(-24)"><path d="M-55-24H55V24H-55z" fill="#fff"/><path d="M-55 12H55V24H-55z" fill="#e4e0f0"/><text x="-8" y="6">Shrek</text></g>
+<g transform="translate(286 66) rotate(20)"><path d="M-62-24H62V24H-62z" fill="#fff"/><path d="M-62 12H62V24H-62z" fill="#e4e0f0"/><text x="14" y="4">Elsa</text></g>
+<g transform="translate(204 40) rotate(-4)"><path d="M-60-25H60V25H-60z" fill="#fff"/><path d="M-60 13H60V25H-60z" fill="#e4e0f0"/><text y="6">Mr Bean</text></g>
+<g transform="translate(160 106) rotate(12)"><path d="M-40-20H40V20H-40z" fill="#fff"/></g><g transform="translate(240 108) rotate(-14)"><path d="M-40-20H40V20H-40z" fill="#f3f0fa"/></g></g>
+<path d="M112 128 134 244Q200 262 266 244L288 128z" fill="#2b2350"/><path d="M226 128H288L266 244Q246 250 222 252z" fill="#1c1633"/>
+<path d="M115 146 121 178Q200 196 279 178L285 146Q200 164 115 146z" fill="#d92b2b"/>
+<path d="M62 122Q200 98 338 122 330 150 200 152 70 150 62 122z" fill="#1c1633"/><path d="M62 122Q76 142 200 144 324 142 338 122 330 150 200 152 70 150 62 122z" fill="#4a3f7d"/></svg>`;
+const step=(k,l,v,lo,hi)=>`<div class="step"><b>${l}</b><button data-a="${k}" data-v="-1" aria-label="Fewer ${k==='np'?'players':'teams'}" ${v<=lo?'disabled':''}>−</button><output>${v}</output><button data-a="${k}" data-v="1" aria-label="More ${k==='np'?'players':'teams'}" ${v>=hi?'disabled':''}>+</button></div>`;
+const errs=()=>err?`<p class="err" id="err" role="alert">${esc(err)}</p>`:'';
+const paint=t=>`style="background:${COL[t][1]};color:${COL[t][2]}"`;
+const board=()=>S.T.map((_,t)=>t).sort(rank).map(t=>`<div class="score" ${paint(t)}><span class="big">${esc(tname(t))}</span><span class="big n">${rec(t).join('-')}</span><small>${S.sc[t].slice(0,S.round+1).map((n,r)=>ROUNDS[r][0]+' '+n).join(', ')}</small></div>`).join('');
+const pl=(n,w)=>n+' '+w+(n===1?'':'s');
+const V={
+  home:()=>`<h1>The paper game</h1>${HAT}<div class="mid">${step('np','Players',S.np,4,20)}${step('nt','Teams',S.nt,2,Math.min(6,S.np>>1))}</div><button class="go" data-a="players">Next: who's playing?</button>`,
+  players:()=>`<h1>Who's playing?</h1>${S.T.map((t,i)=>`<section class="team" ${paint(i)}><input id="t${i}" data-t="${i}" value="${esc(t.n)}" placeholder="${COL[i][0]} team" aria-label="Team ${i+1} name" maxlength="20" autocomplete="off">${t.ps.map(p=>`<div class="row"><input id="p${p}" data-p="${p}" value="${esc(S.P[p].n)}" placeholder="Player name" aria-label="Player name" maxlength="18" autocomplete="off" autocapitalize="words"><button data-a="move" data-v="${p}" aria-label="Move ${esc(S.P[p].n||'player')} to the next team">Move</button></div>`).join('')}</section>`).join('')}${errs()}<button data-a="shuffle">Shuffle the teams</button><button class="go" data-a="write">Next: write the slips</button><button class="txt" data-a="home">Back</button>`,
+  write:()=>{const n=esc(S.P[S.w].n);return S.open
+    ?`<h1>${n}, write three names</h1><p>Anyone the group will know, real or fictional. Stuck? Tap Suggest, and tap again for another.</p><div class="slips">${S.P[S.w].s.map((x,i)=>`<div class="row"><input id="s${i}" data-s="${i}" value="${esc(x)}" aria-label="Name ${i+1}" maxlength="32" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false"><button data-a="idea" data-v="${i}" aria-label="Suggest name ${i+1}">Suggest</button></div>`).join('')}</div>${errs()}<button class="go" data-a="fold">Fold them into the hat</button>`
+    :`${HAT}<div class="mid"><h1>Pass the phone to ${n}</h1><p>Everyone else, look away. ${S.w} of ${S.np} players done.</p></div><button class="go" data-a="open">I'm ${n}</button>${S.w?'':'<button class="txt" data-a="players">Back</button>'}`},
+  round:()=>`${HAT}<div class="mid"><h2>Round ${S.round+1} of 3</h2><h1>${ROUNDS[S.round][0]}</h1><p>${ROUNDS[S.round][1]}</p><p>${S.cards.length} slips in the hat. The round ends when they've all been guessed.</p></div><button class="go" data-a="startRound">Start round ${S.round+1}</button>`,
+  ready:()=>`<div class="row"><h2 class="grow">Round ${S.round+1}: ${ROUNDS[S.round][0]}</h2><button data-a="askquit">End</button></div><div class="mid"><h2>${esc(tname(S.turn))}</h2><h1>Pass the phone to ${esc(who())}</h1><p>${ROUNDS[S.round][1]}</p><p>${S.pile.length} ${S.pile.length===1?'slip':'slips'} left. This round: ${S.T.map((_,t)=>esc(tname(t))+' '+S.sc[t][S.round]).join(', ')}.</p>${S.round?`<p>Record: ${S.T.map((_,t)=>esc(tname(t))+' '+rec(t).join('\u2011')).join(', ')}.</p>`:''}</div><button class="go" data-a="begin">Start 30 seconds</button>`,
+  turn:()=>{const c=S.cards[S.cur];return `<div class="row"><h2 class="grow">${ROUNDS[S.round][0]}</h2><button data-a="${S.paused?'resume':'pause'}">${S.paused?'Resume':'Pause'}</button></div><div class="big" id="sec" role="timer"></div><div class="mid">${S.paused?'<div class="slip">Paused</div>':`<div class="slip ${c.length>16?'long':''}">${esc(c)}</div>`}<p style="text-align:center">${S.got.length} guessed, ${S.pile.length} left in the hat</p></div>${S.paused?'<button class="go" data-a="resume">Resume</button>':`<div class="acts">${S.pile.length>1?'<button data-a="skip">Skip</button><button class="go" data-a="got">Got it</button>':'<button class="go only" data-a="got">Got it</button>'}</div>`}`},
+  up:()=>`<div class="mid" style="text-align:center"><div class="big ring" style="font-size:clamp(72px,24vw,130px)">Time's up!</div></div><button class="go" data-a="stop">Stop alarm</button>`,
+  review:()=>{const n=S.rev.filter(r=>r.ok).length;return `<h1>${esc(who())} got ${n}</h1><p>${S.rev.length?'Tap a slip to change it. Anything missed goes back in the hat.':'Nothing this time.'}</p><div class="mid" style="justify-content:start"><div class="list">${S.rev.map((r,i)=>`<button class="tick" data-a="tick" data-v="${i}" aria-pressed="${r.ok}"><span>${esc(S.cards[r.c])}</span><em>${r.ok?'Got it':'Missed'}</em></button>`).join('')}</div></div><button class="go" data-a="bank">Add ${n} to ${esc(tname(S.turn))}</button>`},
+  scores:()=>{const last=S.round===2,w=winners(),a=S.sc.map(x=>x[S.round]),m=Math.max(...a),rw=a.flatMap((x,t)=>x===m?[t]:[]);
+    const tb=last&&w.length===1&&S.T.some((_,t)=>t!==w[0]&&rec(t).join()===rec(w[0]).join());
+    return `${last?HAT:''}<h1>${last?(w.length>1?'The game\'s a draw!':esc(tname(w[0]))+' wins the game!'):rw.length>1?'Round '+(S.round+1)+' is a draw':esc(tname(rw[0]))+' wins round '+(S.round+1)}</h1><p>Rounds won, drawn and lost.${tb?' Records were level, so total names decided it.':''}</p><div class="mid" style="justify-content:start"><div class="list">${board()}</div>${last&&S.games>1&&sum(S.gw)?`<p>Games won by these teams: ${S.T.map((_,t)=>esc(tname(t))+' '+(S.gw[t]||0)).join(', ')}.</p>`:''}</div>${last?'<button class="go" data-a="again">Play again, same teams</button><button data-a="change">Same people, change teams</button><button data-a="finish">Finish and see the top players</button>':`<button class="go" data-a="nextRound">On to round ${S.round+2}</button>`}`},
+  fin:()=>{const p=players(),k=S.step,col=(i,h)=>{const x=p[i],on=k>=3-i;return `<div class="pod ${k===3-i?'new':''}">${on&&x?`<div class="nm"><b class="big"${x.n.length>8?` style="font-size:${Math.max(13,Math.floor(170/x.n.length))}px"`:''}>${esc(x.n)}</b><span>${pl(sum(x.r),'name')}</span></div>`:'<div class="nm"><b class="big">?</b></div>'}<div class="blk big b${i}" style="height:${on?h:12}vh">${i+1}</div></div>`};
+    return `${k>2?`<div class="conf" aria-hidden="true">${Array.from({length:44},(_,i)=>`<i style="left:${i*37%100}%;background:${['#ffd02e','#ff85b6','#fff','#ff8f26','#4fd1c5'][i%5]};animation-delay:${1+i*13%20/10}s"></i>`).join('')}</div>`:''}<h1>${k>2?esc(p[0].n)+' is the champion!':'The top three'}</h1><p>${S.games>1?`Across ${S.games} games. `:''}Ranked by names the team guessed on your turns.</p><div class="podium">${col(1,25)}${col(0,34)}${col(2,17)}</div>${k<3?`<button class="go" data-a="reveal">Reveal ${['third place','second place','the winner'][k]}</button>`:'<button class="go" data-a="board">See the full leaderboard</button>'}`},
+  board:()=>{const p=players(),top=(f,min=1)=>{const m=Math.max(...p.map(f));return m<min?null:[p.filter(x=>f(x)===m).map(x=>x.n).join(' and '),m]};
+    const best=top(x=>x.best),sk=top(x=>x.skips),avg=top(x=>x.turns?Math.round(sum(x.r)/x.turns*10)/10:0,.1),win=top(x=>x.wins),hd=Object.entries(S.hard).sort((a,b)=>b[1]-a[1])[0];
+    const aw=[best&&['Best single turn',best[0],pl(best[1],'name')+' in 30 seconds'],avg&&['Best average',avg[0],avg[1]+' names a turn'],S.fast&&['Quickest guess',S.fast.n,`"${S.fast.c}" in ${(S.fast.ms/1000).toFixed(1)} seconds`],S.games>1&&win&&['Most games won',win[0],pl(win[1],'game')],sk&&['Biggest skipper',sk[0],pl(sk[1],'skip')],hd&&['Most dodged slip',hd[0],'skipped '+pl(hd[1],'time')]].filter(Boolean);
+    return `<h1>Full leaderboard</h1><ol class="lb">${p.map((x,i)=>`<li><span class="big rk">${i+1}</span><div><b>${esc(x.n)}</b><small>${pl(x.turns,'turn')}, ${x.turns?(sum(x.r)/x.turns).toFixed(1):0} a turn, best turn ${x.best}</small></div><span class="big">${sum(x.r)}</span></li>`).join('')}</ol>
+<h2>Best in each round</h2><div class="aw">${ROUNDS.map((r,k)=>{const l=p.filter(x=>x.r[k]).sort((a,b)=>b.r[k]-a.r[k]),f=l.filter(x=>x.r[k]===l[0].r[k]);return `<div><small>${r[0]}</small><b>${l.length?esc(f.map(x=>x.n).join(' and '))+' '+l[0].r[k]:'Not played'}</b><small>${l.slice(f.length,Math.max(3,f.length)).map(x=>esc(x.n)+' '+x.r[k]).join(', ')}</small></div>`}).join('')}</div>
+<h2>Awards</h2><div class="aw">${aw.map(a=>`<div><small>${a[0]}</small><b>${esc(a[1])}</b><small>${esc(a[2])}</small></div>`).join('')}</div><button class="go" data-a="quit">Start fresh with the same people</button>`}
+};
+let was='';
+function show(){
+  const team=['ready','turn','up','review'].includes(S.ph), c=team?COL[S.turn]:['fin','board'].includes(S.ph)?[0,'#4a1d96','#fff']:[0,'#ffd02e','#1c1633'], r=document.documentElement.style;
+  r.setProperty('--bg',c[1]);document.querySelector('meta[name=theme-color]').content=c[1];r.setProperty('--fg',c[2]);
+  app.innerHTML=V[S.ph]();$('drain').style.transform='scaleY(0)';
+  clock();save();
+}
+function clock(){
+  if(S.ph!=='turn')return;
+  const l=S.paused?S.left:Math.max(0,deadline-Date.now()),s=$('sec');
+  s.textContent=Math.ceil(l/1000);s.classList.toggle('low',l<=5000&&!S.paused);
+  $('drain').style.transform=`scaleY(${1-l/TURN})`;
+  if(l<=0&&!S.paused)endTurn(true);
+}
+setInterval(clock,100);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act[b.dataset.a](b.dataset.v)});
+app.addEventListener('input',e=>{const d=e.target.dataset,v=e.target.value;if(d.t)S.T[d.t].n=v;else if(d.p)S.P[d.p].n=v;else if(d.s)S.P[S.w].s[d.s]=v;save()});
+app.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;e.preventDefault();const a=[...app.querySelectorAll('input')],n=a[a.indexOf(e.target)+1];n?n.focus():app.querySelector('.go').click()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else if(S.ph==='turn')awake()});
+addEventListener('pagehide',save);
+function start(d){
+  try{const s=d?.S||JSON.parse(localStorage.getItem(KEY));if(s&&V[s.ph])S={...fresh(),...s}}catch{}
+  S.got=S.got.map(g=>g?.c===undefined?{c:g,ms:0}:g);
+  if(S.ph==='turn')S.paused=true;
+  if(S.ph==='up')S.ph='review';
+  show();
+}
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>{save();return {S}});
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
